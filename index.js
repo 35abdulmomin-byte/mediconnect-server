@@ -1,0 +1,35 @@
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import { db } from "./lib/db.js";
+
+const app = express();
+const port = process.env.PORT || 5000;
+
+app.set("trust proxy", 1);
+app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+app.use(express.json());
+
+app.get("/", (req, res) => {
+  res.send("MediConnect server is running");
+});
+
+app.get("/health", async (req, res) => {
+  await db.command({ ping: 1 });
+  res.json({ success: true, message: "MongoDB connected" });
+});
+
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: "Route not found" });
+});
+
+app.use((error, req, res, next) => {
+  console.error(error);
+  res.status(500).json({ success: false, message: "Something went wrong" });
+});
+
+app.listen(port, () => {
+  console.log(`Server running on http://localhost:${port}`);
+});
+
+export default app;
