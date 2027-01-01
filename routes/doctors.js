@@ -33,6 +33,7 @@ async function readProfile(body = {}) {
     qualifications: text(body.qualifications),
     chamberAddress: text(body.chamberAddress),
     bio: text(body.bio),
+    image: text(body.image),
     experienceYears: Number(body.experienceYears),
     fee: Number(body.fee),
     startTime: text(body.startTime),
@@ -46,6 +47,9 @@ async function readProfile(body = {}) {
   if (data.qualifications.length < 3 || data.qualifications.length > 150) return fail("Enter your qualifications");
   if (data.chamberAddress.length < 5 || data.chamberAddress.length > 200) return fail("Enter your chamber address");
   if (data.bio.length < 20 || data.bio.length > 600) return fail("Your bio must be 20 to 600 characters");
+  if (data.image && !/^https?:\/\/\S+$/i.test(data.image) && !/^\/doctors\/doc-[1-8]\.svg$/.test(data.image)) {
+    return fail("The photo must be a full link starting with https://");
+  }
   if (!Number.isInteger(data.experienceYears) || data.experienceYears < 0 || data.experienceYears > 70) {
     return fail("Experience must be between 0 and 70 years");
   }
@@ -104,15 +108,23 @@ router.put("/me", verifyToken, verifyRole("doctor"), async (req, res) => {
   if (result.error) return res.status(400).json({ success: false, message: result.error });
 
   const user = await db.collection("user").findOne({ _id: new ObjectId(req.user.id) });
-  await doctors.updateOne(
-    { userId: req.user.id },
-    {
-      $set: { ...result.data, name: user.name, image: user.image || "", updatedAt: new Date() },
-      // নতুন প্রোফাইল সবসময় pending থেকে শুরু, ডাক্তার নিজে অনুমোদন দিতে পারে না
-      $setOnInsert: { userId: req.user.id, status: "pending", createdAt: new Date() },
-    },
-    { upsert: true }
-  );
+  const existing = await doctors.findOne({ userId: req.user.id });
+  const { image, ...profile } = result.data;
+  const fields = {
+    ...profile,
+    name: user.name,
+    image: image || existing?.image || user.image || "",
+    updatedAt: new Date(),
+  };
+
+  if (existing) {
+    // প্রত্যাখ্যাত ডাক্তার আবার সেভ করলে নতুন করে পর্যালোচনায় যায়
+    if (existing.status === "rejected") fields.status = "pending";
+    await doctors.updateOne({ _id: existing._id }, { $set: fields });
+  } else {
+    // নতুন প্রোফাইল সবসময় pending, ডাক্তার নিজে অনুমোদন দিতে পারে না
+    await doctors.insertOne({ ...fields, userId: req.user.id, status: "pending", createdAt: new Date() });
+  }
   res.json({ success: true });
 });
 
