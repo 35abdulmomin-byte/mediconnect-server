@@ -6,12 +6,17 @@ import { verifyToken } from "./middleware/auth.js";
 import specialtyRoutes from "./routes/specialties.js";
 import doctorRoutes from "./routes/doctors.js";
 import appointmentRoutes from "./routes/appointments.js";
+import paymentRoutes, { stripeWebhook } from "./routes/payments.js";
 
 const app = express();
 const port = process.env.PORT || 5000;
 
 app.set("trust proxy", 1);
 app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+
+// Stripe webhook: raw body দরকার, তাই express.json()-এর আগে
+app.post("/api/payments/webhook", express.raw({ type: "application/json" }), stripeWebhook);
+
 app.use(express.json());
 
 app.get("/", (req, res) => {
@@ -30,6 +35,7 @@ app.get("/api/me", verifyToken, (req, res) => {
 app.use("/api/specialties", specialtyRoutes);
 app.use("/api/doctors", doctorRoutes);
 app.use("/api/appointments", appointmentRoutes);
+app.use("/api/payments", paymentRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });
