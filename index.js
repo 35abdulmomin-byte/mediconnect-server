@@ -9,6 +9,7 @@ import appointmentRoutes from "./routes/appointments.js";
 import paymentRoutes, { stripeWebhook } from "./routes/payments.js";
 import adminRoutes from "./routes/admin.js";
 import statsRoutes from "./routes/stats.js";
+import assistantRoutes from "./routes/assistant.js";
 
 const app = express();
 const port = process.env.PORT || 5000;
@@ -40,6 +41,7 @@ app.use("/api/appointments", appointmentRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/stats", statsRoutes);
+app.use("/api/assistant", assistantRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });
